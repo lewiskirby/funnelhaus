@@ -130,6 +130,10 @@ export interface Registrant {
   ad?: string; // the ad's name for people who came from an ad (Trakyo, or the Meta ad id in utm_content)
   content?: string; // Trakyo content (post, ad or video), or utm_content / utm_campaign
   lastTouch?: string; // Trakyo last touch, "Instagram · IG BIO → Register"
+  // How they signed up for one webinar, from the UTMs on a link made for it (utm_campaign "261129_webinar").
+  // For that webinar (and under "All webinars") it wins over the first touch above, so someone who first came
+  // from Instagram but registered again from an email counts as Email.
+  registration?: { webinar: string; source: string; content?: string };
   tracking: "Trakyo" | "UTM" | "Not tracked";
   vip?: boolean; // bought the VIP upgrade (GHL field "VIP Ticket Purchased" = Yes); undefined if the client has no such field
   attended: string[]; // webinar days (YYYY-MM-DD) they attended, from tags like "14oct2026-attended"

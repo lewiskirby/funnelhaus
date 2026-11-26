@@ -155,6 +155,7 @@ const SOURCE_NAMES: Record<string, string> = {
   youtube: "YouTube",
   skool: "Skool",
   email: "Email",
+  newsletter: "Email",
   whatsapp: "WhatsApp",
   discord: "Discord",
   tiktok: "TikTok",
@@ -302,6 +303,15 @@ async function fetchRegistrants(account: Account): Promise<{ registrants: Regist
     const flagged = CALL_FIELDS.some((k) => (k === "appointment_booked" ? /^(yes|true)$/i.test(field(k) ?? "") : field(k)));
     return { callBooked: !!fromCalendar || flagged, callBookedOn: fromCalendar ?? fieldDay };
   };
+  // The UTM fields hold the latest registration's link. Links made for a webinar carry utm_campaign
+  // "YYMMDD_webinar", which says which registration they belong to.
+  const registrationOf = (u: (typeof rows)[number]["utm"], webinars: Webinar[]) => {
+    const m = u.source && u.campaign?.match(/^(\d{2})(\d{2})(\d{2})_webinar$/i);
+    if (!m) return undefined;
+    const webinar = `20${m[1]}-${m[2]}-${m[3]}`;
+    if (!webinars.some((w) => w.key === webinar)) return undefined;
+    return { webinar, source: sourceName(u.source)!, content: u.content };
+  };
   const registrants = rows.map((row) => {
     const { c, utm, trakyo, webinars } = row;
     return {
@@ -311,6 +321,7 @@ async function fetchRegistrants(account: Account): Promise<{ registrants: Regist
       ad: adOf(row),
       content: trakyo.content ?? (trakyo.source ? undefined : (utm.content ?? utm.campaign)),
       lastTouch: trakyo.last,
+      registration: registrationOf(utm, webinars),
       tracking: trakyo.source ? "Trakyo" : utm.source ? "UTM" : "Not tracked",
       vip: vipField ? c.customFields?.find((f) => f.id === vipField)?.value === "Yes" : undefined,
       attended: [...new Set((c.tags ?? []).map((t) => webinarOf(t, "attended")?.key).filter((k): k is string => !!k))],

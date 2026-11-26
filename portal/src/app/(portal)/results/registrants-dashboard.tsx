@@ -43,7 +43,18 @@ const subscribeMinute = (tick: () => void) => {
 const currentMinute = () => Math.floor(Date.now() / MINUTE);
 
 const dayIn = (iso: string, zone: string) => new Date(iso).toLocaleDateString("en-CA", { timeZone: zone });
-const valueOf = (r: Registrant, d: Dimension) => r[d] ?? (d === "ad" ? NOT_AN_AD : NOT_SET);
+// A registration's own link (see Registrant.registration) decides Source, Content and Tracked by for that
+// webinar and under "All webinars"; other webinars keep the first touch.
+const rawValue = (r: Registrant, d: Dimension, webinar: string) => {
+  const reg = r.registration;
+  if (reg && (webinar === "all" || webinar === reg.webinar)) {
+    if (d === "source") return reg.source;
+    if (d === "content") return reg.content;
+    if (d === "tracking") return "UTM";
+  }
+  return r[d];
+};
+const valueOf = (r: Registrant, d: Dimension, webinar: string) => rawValue(r, d, webinar) ?? (d === "ad" ? NOT_AN_AD : NOT_SET);
 
 type Filters = Record<Dimension, string>;
 const NO_FILTERS: Filters = { source: "", ad: "", content: "", lastTouch: "", tracking: "" };
@@ -116,7 +127,7 @@ export function RegistrantsDashboard({
     return range === "today" ? day === today : day > daysAgo(Number(range));
   };
   const shown = registrants.filter(
-    (r) => inWebinar(r) && DIMENSIONS.every(({ key }) => !filters[key] || valueOf(r, key) === filters[key]) && inRange(r),
+    (r) => inWebinar(r) && DIMENSIONS.every(({ key }) => !filters[key] || valueOf(r, key, webinar) === filters[key]) && inRange(r),
   );
 
   // A call counts when it was booked on or after the day of the webinar they registered for (any of
@@ -144,25 +155,31 @@ export function RegistrantsDashboard({
   const total = tally(shown);
   const groupBy = (d: Dimension) => {
     const groups = new Map<string, Registrant[]>();
-    for (const r of shown) groups.set(valueOf(r, d), [...(groups.get(valueOf(r, d)) ?? []), r]);
+    for (const r of shown) groups.set(valueOf(r, d, webinar), [...(groups.get(valueOf(r, d, webinar)) ?? []), r]);
     return new Map([...groups].map(([label, rs]) => [label, tally(rs)]));
   };
 
   // Options for each source filter come from the chosen webinar, so they never lead to nothing.
   // The Ad filter also offers ads that spent without bringing anyone in yet.
   const optionsFor = (d: Dimension) =>
-    [...new Set([...forWebinar.map((r) => valueOf(r, d)), ...(d === "ad" && spend && spend !== "error" ? spend.map((r) => r.ad) : [])])].sort((a, b) =>
+    [...new Set([...forWebinar.map((r) => valueOf(r, d, webinar)), ...(d === "ad" && spend && spend !== "error" ? spend.map((r) => r.ad) : [])])].sort((a, b) =>
       a.localeCompare(b),
     );
 
-  // Colours follow the value (ranked over everyone), not its position in the current view.
+  // Colours follow the value (ranked over the chosen webinar's registrants), not its position in the current
+  // view, so other filters never recolour a slice. Ranking over every webinar folded this webinar's
+  // smaller sources (Email) into "Other".
   const colours = useMemo(() => {
     const counts = new Map<string, number>();
-    for (const r of registrants) if (r[dimension]) counts.set(r[dimension]!, (counts.get(r[dimension]!) ?? 0) + 1);
+    for (const r of registrants) {
+      if (webinar !== "all" && !r.webinars.some((w) => w.key === webinar)) continue;
+      const v = rawValue(r, dimension, webinar);
+      if (v) counts.set(v, (counts.get(v) ?? 0) + 1);
+    }
     const ranked = [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([v]) => v);
     const map = new Map<string, string>(ranked.slice(0, SLOTS.length - 1).map((v, i) => [v, SLOTS[i]]));
     return (value: string) => map.get(value) ?? MUTED;
-  }, [registrants, dimension]);
+  }, [registrants, dimension, webinar]);
 
   // Not memoised by hand: the React Compiler handles it, and a manual memo here blocks it.
   const groups = groupBy(dimension);
