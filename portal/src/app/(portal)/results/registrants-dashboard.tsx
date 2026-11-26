@@ -456,7 +456,7 @@ export function RegistrantsDashboard({
               </div>
             )}
             <p className="mt-5 text-[12.5px] text-muted">
-              Tap a slice or row to filter by it. Sources come from Trakyo, or from UTMs where Trakyo has nothing. Registrants with neither show as {NOT_SET}.
+              Tap a slice or row to filter by it. Sources come from the tracked link someone registered with for this webinar, then Trakyo's first touch, then any other UTMs. Registrants with neither show as {NOT_SET}.
             </p>
           </section>
         </>
