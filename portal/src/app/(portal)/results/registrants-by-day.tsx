@@ -60,7 +60,7 @@ export function RegistrantsByDay({ days, lastDay, span = 7 }: { days: string[]; 
         {/* y axis */}
         <div className="relative h-52 w-7 shrink-0 text-right text-[11px] text-faint tabular-nums">
           {ticks.map((t) => (
-            <span key={t} className="absolute right-0 -translate-y-1/2" style={{ bottom: `${(t / top) * 100}%` }}>
+            <span key={t} className="absolute right-0 translate-y-1/2" style={{ bottom: `${(t / top) * 100}%` }}>
               {t}
             </span>
           ))}
