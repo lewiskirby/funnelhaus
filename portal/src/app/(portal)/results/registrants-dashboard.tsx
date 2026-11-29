@@ -269,6 +269,11 @@ export function RegistrantsDashboard({
     setWebinar(defaultWebinar);
   };
 
+  // Registrants by day: for one webinar, only days after the webinar before it. People added to GHL before
+  // then signed up for an earlier webinar first, so their day for this one isn't known.
+  const allDays = shown.map((r) => dayIn(r.addedAt, zone));
+  const dailyDays = webinar === "all" || !after ? allDays : allDays.filter((d) => d > after);
+  const earlierContacts = allDays.length - dailyDays.length;
   const rangeLabel = RANGES.find((r) => r.key === range)!.label.toLowerCase();
   const n = (count: number) => count.toLocaleString("en-GB");
 
@@ -405,10 +410,14 @@ export function RegistrantsDashboard({
             <section className="card p-5 sm:p-6">
               <h2 className="mb-1 text-[17px] font-bold tracking-[-0.01em] text-ink">Registrants by day</h2>
               <RegistrantsByDay
-                days={shown.map((r) => dayIn(r.addedAt, zone))}
+                days={dailyDays}
                 lastDay={webinar === "all" || range !== "all" ? today : webinar < today ? webinar : today}
               />
-              <p className="mt-2 text-[12.5px] text-muted">The day each person was added to GoHighLevel, in your time zone. Filters above apply.</p>
+              <p className="mt-2 text-[12.5px] text-muted">
+                The day each person was added to GoHighLevel, in your time zone. Filters above apply.
+                {earlierContacts > 0 &&
+                  ` Not shown: ${n(earlierContacts)} ${earlierContacts === 1 ? "person" : "people"} added before the previous webinar, whose sign-up day for this one isn't known.`}
+              </p>
             </section>
           )}
           <MetricGroup title="Attendance">

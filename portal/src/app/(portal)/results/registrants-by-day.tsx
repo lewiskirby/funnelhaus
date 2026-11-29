@@ -27,7 +27,7 @@ export function RegistrantsByDay({ days, lastDay }: { days: string[]; lastDay?: 
   const counts = new Map<string, number>();
   for (const d of days) counts.set(d, (counts.get(d) ?? 0) + 1);
   const keys = [...counts.keys()].sort();
-  if (!keys.length) return null;
+  if (!keys.length) return <p className="py-6 text-[13px] text-muted">No sign-ups with a known day yet.</p>;
 
   const end = lastDay && lastDay > keys[keys.length - 1] ? lastDay : keys[keys.length - 1];
   const series: { day: string; count: number }[] = [];
@@ -54,7 +54,7 @@ export function RegistrantsByDay({ days, lastDay }: { days: string[]; lastDay?: 
           {focus ? `${longDay(focus.day)} · ${focus.count.toLocaleString("en-GB")} ${focus.count === 1 ? "registrant" : "registrants"}` : ""}
         </span>
       </div>
-      <div className="flex gap-2">
+      <div className="flex gap-2 pt-3">
         {/* y axis */}
         <div className="relative h-52 w-7 shrink-0 text-right text-[11px] text-faint tabular-nums">
           {ticks.map((t) => (
