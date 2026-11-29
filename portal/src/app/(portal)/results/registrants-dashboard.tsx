@@ -3,6 +3,7 @@
 import { useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Icon } from "@/components/ui";
 import type { Registrant, SpendRow } from "@/lib/types";
+import { RegistrantsByDay } from "./registrants-by-day";
 
 // Rendered in Berlin time on the server, then in the viewer's own time zone.
 const DEFAULT_TZ = "Europe/Berlin";
@@ -400,6 +401,16 @@ export function RegistrantsDashboard({
             {spend && <MetricRow label="Ad spend" value={spent === null ? "—" : fmt(spent)} hint={spendHint} />}
             {spend && <MetricRow label="Cost per registrant" value={costPer(total.fromAds)} hint="Ad spend ÷ registrants from ads" />}
           </MetricGroup>
+          {shown.length > 0 && (
+            <section className="card p-5 sm:p-6">
+              <h2 className="mb-1 text-[17px] font-bold tracking-[-0.01em] text-ink">Registrants by day</h2>
+              <RegistrantsByDay
+                days={shown.map((r) => dayIn(r.addedAt, zone))}
+                lastDay={webinar === "all" || range !== "all" ? today : webinar < today ? webinar : today}
+              />
+              <p className="mt-2 text-[12.5px] text-muted">The day each person was added to GoHighLevel, in your time zone. Filters above apply.</p>
+            </section>
+          )}
           <MetricGroup title="Attendance">
             <MetricRow label="Attendees at peak" value={live?.peak != null ? n(live.peak) : "—"} hint={liveHint("Most watching at once", live?.peak)} />
             <MetricRow label="Attendees at pitch" value={live?.pitch != null ? n(live.pitch) : "—"} hint={liveHint("Watching when the offer was made", live?.pitch)} />
