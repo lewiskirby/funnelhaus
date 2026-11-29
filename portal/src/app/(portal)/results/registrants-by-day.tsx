@@ -8,7 +8,7 @@ const DAY_MS = 86_400_000;
 /** "2026-11-28" → "Sat 28 Nov" (the key is already the viewer's own day). */
 const longDay = (key: string) =>
   new Date(`${key}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
-const shortDay = (key: string) => new Date(`${key}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
+const shortDay = (key: string) => new Date(`${key}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", timeZone: "UTC" });
 const nextDay = (key: string) => new Date(Date.parse(`${key}T12:00:00Z`) + DAY_MS).toISOString().slice(0, 10);
 
 /** A round step for the y axis that gives three or four gridlines. */
@@ -19,19 +19,21 @@ const niceStep = (max: number) => {
 };
 
 /**
- * Registrants per day as bars, oldest on the left. `days` are YYYY-MM-DD in the viewer's time zone; days
- * between the first and last with nobody registering show as empty slots so gaps are visible.
+ * Registrants per day over the last `span` days up to `lastDay`, oldest on the left. `days` are YYYY-MM-DD
+ * in the viewer's time zone; days with nobody registering show as empty slots.
  */
-export function RegistrantsByDay({ days, lastDay }: { days: string[]; lastDay?: string }) {
+export function RegistrantsByDay({ days, lastDay, span = 7 }: { days: string[]; lastDay: string; span?: number }) {
   const [hover, setHover] = useState<number | null>(null);
   const counts = new Map<string, number>();
   for (const d of days) counts.set(d, (counts.get(d) ?? 0) + 1);
-  const keys = [...counts.keys()].sort();
-  if (!keys.length) return <p className="py-6 text-[13px] text-muted">No sign-ups with a known day yet.</p>;
 
-  const end = lastDay && lastDay > keys[keys.length - 1] ? lastDay : keys[keys.length - 1];
+  // The last `span` days up to lastDay, including days nobody registered.
   const series: { day: string; count: number }[] = [];
-  for (let d = keys[0]; d <= end && series.length < 400; d = nextDay(d)) series.push({ day: d, count: counts.get(d) ?? 0 });
+  let first = lastDay;
+  for (let i = 1; i < span; i++) first = new Date(Date.parse(`${first}T12:00:00Z`) - DAY_MS).toISOString().slice(0, 10);
+  for (let d = first; d <= lastDay; d = nextDay(d)) series.push({ day: d, count: counts.get(d) ?? 0 });
+  const total = series.reduce((n, s) => n + s.count, 0);
+  if (!total) return <p className="py-6 text-[13px] text-muted">Nobody registered in the last {span} days.</p>;
 
   const max = Math.max(...series.map((s) => s.count));
   const step = niceStep(max);
@@ -39,7 +41,7 @@ export function RegistrantsByDay({ days, lastDay }: { days: string[]; lastDay?: 
   const ticks = Array.from({ length: top / step + 1 }, (_, i) => i * step);
   const best = series.reduce((b, s) => (s.count > b.count ? s : b), series[0]);
   // Roughly six date labels along the bottom, always including the last day.
-  const every = Math.max(1, Math.ceil(series.length / 6));
+  const every = Math.max(1, Math.ceil(series.length / 7));
   const labelled = (i: number) => i === series.length - 1 || (i % every === 0 && series.length - 1 - i >= every / 2);
   const focus = hover !== null ? series[hover] : null;
 
@@ -47,7 +49,7 @@ export function RegistrantsByDay({ days, lastDay }: { days: string[]; lastDay?: 
     <div>
       <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2 text-[13px] text-muted">
         <span>
-          {series.length} {series.length === 1 ? "day" : "days"} · busiest {longDay(best.day)} with{" "}
+          <span className="font-semibold text-ink">{total.toLocaleString("en-GB")}</span> in the last {span} days · busiest {longDay(best.day)} with{" "}
           <span className="font-semibold text-ink">{best.count.toLocaleString("en-GB")}</span>
         </span>
         <span className="min-h-[1.25em] font-medium text-ink tabular-nums" aria-live="polite">
