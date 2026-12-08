@@ -66,7 +66,7 @@ const formatMoney = (n: number, currency: string) =>
   n.toLocaleString("en-US", { style: "currency", currency, currencyDisplay: "narrowSymbol", maximumFractionDigits: n >= 1000 ? 0 : 2 });
 
 // Two reports over the same filters: how the webinar did overall, and how the ads did.
-type Report = "webinar" | "ads";
+type Report = "webinar" | "ads" | "sales";
 // The webinar report breaks registrants down by these; the ad report is always by ad.
 const OVERVIEW_DIMENSIONS = DIMENSIONS.filter(({ key }) => key !== "ad");
 
@@ -80,6 +80,7 @@ export function RegistrantsDashboard({
   webinars: known,
   ghlUrl,
   fetchedAt,
+  sales,
 }: {
   registrants: Registrant[];
   tracksVip: boolean; // the client has a "VIP Ticket Purchased" field in GHL
@@ -90,6 +91,7 @@ export function RegistrantsDashboard({
   webinars: { key: string; label: string }[]; // tagged in GHL or on the calendar, including upcoming ones
   ghlUrl: string;
   fetchedAt: number;
+  sales?: ReactNode; // the Sales performance report (sales-dashboard.tsx), when GHL has sales results
 }) {
   const zone = useSyncExternalStore(
     noopSubscribe,
@@ -319,14 +321,17 @@ export function RegistrantsDashboard({
 
   return (
     <div className="space-y-6">
-      {hasAds && (
+      {(hasAds || sales) && (
         <div role="tablist" aria-label="Report" className="inline-flex gap-1 rounded-full bg-white p-1 ring-1 ring-line">
           {(
             [
               ["webinar", "Webinar performance"],
               ["ads", "Ad performance"],
+              ["sales", "Sales performance"],
             ] as const
-          ).map(([key, label]) => (
+          )
+            .filter(([key]) => (key === "ads" ? hasAds : key === "sales" ? !!sales : true))
+            .map(([key, label]) => (
             <button
               key={key}
               type="button"
@@ -343,6 +348,10 @@ export function RegistrantsDashboard({
         </div>
       )}
 
+      {report === "sales" && sales ? (
+        sales
+      ) : (
+        <>
       {/* Filters */}
       <section className="card p-4 sm:p-5">
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
@@ -510,6 +519,8 @@ export function RegistrantsDashboard({
           </section>
         </>
       )}
+        </>
+      )}
 
       <a
         href={ghlUrl}
@@ -523,7 +534,7 @@ export function RegistrantsDashboard({
   );
 }
 
-function Select({ label, value, onChange, children }: { label: string; value: string; onChange: (v: string) => void; children: ReactNode }) {
+export function Select({ label, value, onChange, children }: { label: string; value: string; onChange: (v: string) => void; children: ReactNode }) {
   return (
     <label className="block min-w-0">
       <span className="mb-1 block text-[12px] font-medium text-muted">{label}</span>
@@ -539,7 +550,7 @@ function Select({ label, value, onChange, children }: { label: string; value: st
 }
 
 /** A titled list of metrics, one per row. */
-function MetricGroup({ title, children }: { title: string; children: ReactNode }) {
+export function MetricGroup({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section>
       <h2 className="mb-3 text-[13px] font-semibold tracking-[0.02em] text-muted uppercase">{title}</h2>
@@ -549,7 +560,7 @@ function MetricGroup({ title, children }: { title: string; children: ReactNode }
 }
 
 /** One metric as a row: name and how it's worked out on the left, the number on the right. `accent` makes it the group's lead number. */
-function MetricRow({ label, value, hint, accent = false }: { label: string; value: string; hint: string; accent?: boolean }) {
+export function MetricRow({ label, value, hint, accent = false }: { label: string; value: string; hint: string; accent?: boolean }) {
   return (
     <div className="flex items-center justify-between gap-4 py-4">
       <div className="min-w-0">

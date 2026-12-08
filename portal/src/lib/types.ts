@@ -189,3 +189,22 @@ export interface TableBlock {
   rows: RichText[][][]; // rows → cells → text
   rowIds?: string[]; // Notion block ids; server-only, never passed to the browser
 }
+
+// One contact (or several identical ones, `n`) for the Sales performance report, from GHL (see ghl.ts).
+// Days are in the sales team's time zone (America/New_York). Only team names and UTMs leave the server.
+export interface SalesRow {
+  n: number; // contacts with exactly these values (leads with no call are grouped)
+  added: string; // YYYY-MM-DD the contact was added to GHL
+  registrant?: boolean; // has the webinar-registrant tag
+  closer?: string;
+  setter?: string;
+  triager?: string;
+  source?: string; // utm_source, lower case
+  medium?: string; // utm_medium, lower case
+  callDay?: string; // YYYY-MM-DD of their (latest) sales call
+  booked?: boolean; // booked a sales call (not cancelled) on a sales calendar, or Appointment Booked Date is filled in
+  attendance?: string; // "Attended", "No Show", "Cancelled", "Rescheduled"
+  sold?: boolean; // Call Outcome = Sold
+  cash?: number; // Cash Collected
+  agreed?: number; // Agreed Total Investment
+}

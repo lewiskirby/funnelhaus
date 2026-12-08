@@ -1,6 +1,6 @@
 // Reads webinar registrants from a client's GoHighLevel sub-account. Server-only:
-// tokens never reach the browser, and only dates, webinar names and sources leave
-// the server (never names, emails or phone numbers).
+// tokens never reach the browser, and only dates, webinar names, sources, sales team names and
+// sales amounts leave the server (never contacts' names, emails or phone numbers).
 //
 // GHL_CLIENTS (env) maps a Notion client id to its GHL sub-account:
 //   {"<notion client id>": {"locationId": "...", "token": "pit-...", "appUrl": "https://app.gohighlevel.com"}}
@@ -9,7 +9,7 @@
 // for calls booked from the calendar (without them, calls come from custom fields only).
 
 import "server-only";
-import type { Registrant } from "@/lib/types";
+import type { Registrant, SalesRow } from "@/lib/types";
 
 type Account = { locationId: string; token: string; appUrl?: string; registrantTag?: string };
 
@@ -354,5 +354,152 @@ export async function getWebinarRegistrants(clientId: string): Promise<Fetched |
   }));
   cache.set(key, { at, result });
   result.catch(() => cache.delete(key)); // don't keep failures
+  return result;
+}
+
+// ── Sales performance ───────────────────────────────
+// Every contact in the sub-account with the fields the sales team fills in (Payment Desk and the
+// setters): Closer, Setter, Triager, Attendance, Call Outcome, Cash Collected, Agreed Total Investment.
+// Calls come from the sales calendars (personal and follow-up calendars left out).
+
+const SALES_TZ = "America/New_York";
+const SALES_FIELDS = [
+  "closer",
+  "setter",
+  "triager",
+  "utm_source",
+  "utm_medium",
+  "attendance",
+  "call_outcome",
+  "cash_collected",
+  "agreed_total_investment",
+  "appointment_booked_date",
+  "appointment_date",
+  "call_date",
+] as const;
+type SalesField = (typeof SALES_FIELDS)[number];
+const ALL_PAGE = 500;
+const salesDay = (iso: string) => new Date(iso).toLocaleDateString("en-CA", { timeZone: SALES_TZ });
+const isSalesCalendar = (name: string) => !/personal|follow/i.test(name);
+
+/** Each contact's latest sales call that wasn't cancelled, as an ISO start time. */
+async function fetchSalesCalls(account: Account): Promise<Map<string, string>> {
+  const { calendars } = await ghl<{
+    calendars: { id: string; name: string }[];
+  }>(account, `/calendars/?locationId=${account.locationId}`, {
+    version: "2021-04-15",
+  });
+  const now = Date.now();
+  const lists = await Promise.all(
+    (calendars ?? [])
+      .filter((c) => isSalesCalendar(c.name))
+      .map((c) =>
+        ghl<{ events?: (CalendarEvent & { startTime?: string })[] }>(
+          account,
+          `/calendars/events?locationId=${account.locationId}&calendarId=${c.id}&startTime=${now - BOOKINGS_BACK_MS}&endTime=${now + BOOKINGS_AHEAD_MS}`,
+          { version: "2021-04-15" },
+        ),
+      ),
+  );
+  const calls = new Map<string, string>();
+  for (const e of lists.flatMap((l) => l.events ?? [])) {
+    if (!e.contactId || !e.startTime || e.deleted || e.appointmentStatus === "cancelled") continue;
+    const at = new Date(e.startTime).toISOString();
+    if (at > (calls.get(e.contactId) ?? "")) calls.set(e.contactId, at);
+  }
+  return calls;
+}
+
+/** Every contact in the sub-account (up to 10,000), fetched 500 at a time in parallel. */
+async function fetchAllContacts(account: Account): Promise<Contact[]> {
+  const page = (n: number) =>
+    ghl<{ contacts: Contact[]; total?: number }>(account, "/contacts/search", {
+      method: "POST",
+      body: {
+        locationId: account.locationId,
+        pageLimit: ALL_PAGE,
+        page: n,
+        sort: [{ field: "dateAdded", direction: "desc" }],
+      },
+    });
+  const first = await page(1);
+  const pages = Math.min(Math.ceil((first.total ?? 0) / ALL_PAGE), 20);
+  const rest = await Promise.all(Array.from({ length: Math.max(0, pages - 1) }, (_, i) => page(i + 2)));
+  const byId = new Map<string, Contact>();
+  for (const c of [first, ...rest].flatMap((p) => p.contacts ?? [])) byId.set(c.id, c);
+  return [...byId.values()];
+}
+
+async function fetchSales(account: Account): Promise<SalesRow[]> {
+  const [{ customFields }, calls, contacts] = await Promise.all([
+    ghl<{ customFields: { id: string; fieldKey?: string }[] }>(account, `/locations/${account.locationId}/customFields`),
+    fetchSalesCalls(account).catch(() => new Map<string, string>()),
+    fetchAllContacts(account),
+  ]);
+  const ids = Object.fromEntries(SALES_FIELDS.map((k) => [k, customFields.find((f) => f.fieldKey === `contact.${k}`)?.id])) as Record<
+    SalesField,
+    string | undefined
+  >;
+  const registrantTag = account.registrantTag ?? "webinar-registrant";
+  const grouped = new Map<string, SalesRow>();
+  const rows: SalesRow[] = [];
+  for (const c of contacts) {
+    const tags = (c.tags ?? []).map((t) => t.toLowerCase());
+    const raw = (k: SalesField) => (ids[k] ? c.customFields?.find((f) => f.id === ids[k])?.value : undefined);
+    const field = (k: SalesField) => text(raw(k));
+    const amount = (k: SalesField) => {
+      const v = Number(raw(k));
+      return Number.isFinite(v) && v > 0 ? v : undefined;
+    };
+    const closer = field("closer");
+    if (tags.includes("test") || /\btest\b/i.test(closer ?? "")) continue; // test contacts (tag "test") and webhook tests
+    const first = c.attributionSource ?? {};
+    const lower = (s?: string) => s?.toLowerCase();
+    const callAt = calls.get(c.id);
+    // GHL date fields are midnight UTC: keep the day as it is.
+    const fieldDay = (field("call_date") ?? field("appointment_date"))?.slice(0, 10);
+    const row: SalesRow = {
+      n: 1,
+      added: salesDay(c.dateAdded),
+      registrant: tags.includes(registrantTag) || undefined,
+      closer,
+      setter: field("setter"),
+      triager: field("triager"),
+      source: lower(field("utm_source") ?? text(first.utmSource)),
+      medium: lower(field("utm_medium") ?? text(first.utmMedium)),
+      callDay: callAt ? salesDay(callAt) : fieldDay,
+      booked: !!callAt || !!field("appointment_booked_date") || undefined,
+      attendance: field("attendance"),
+      sold: /^sold$/i.test(field("call_outcome") ?? "") || undefined,
+      cash: amount("cash_collected"),
+      agreed: amount("agreed_total_investment"),
+    };
+    for (const k of Object.keys(row) as (keyof SalesRow)[]) if (row[k] === undefined) delete row[k];
+    const hasCall = row.callDay || row.booked || row.attendance || row.sold || row.cash || row.agreed;
+    if (hasCall) {
+      rows.push(row);
+      continue;
+    }
+    const key = JSON.stringify(row);
+    const same = grouped.get(key);
+    if (same) same.n++;
+    else grouped.set(key, row);
+  }
+  return [...rows, ...grouped.values()];
+}
+
+const salesCache = new Map<string, { at: number; result: Promise<{ rows: SalesRow[]; fetchedAt: number }> }>();
+
+/** This client's contacts for the Sales performance report, or null if they aren't connected to GHL. Cached for 5 minutes. */
+export async function getSales(clientId: string): Promise<{ rows: SalesRow[]; fetchedAt: number } | null> {
+  const account = accountFor(clientId);
+  if (!account?.locationId || !account.token) return null;
+  const key = normalise(clientId);
+  const hit = salesCache.get(key);
+  if (hit && Date.now() - hit.at < CACHE_MS) return hit.result;
+  const at = Date.now();
+  const result = fetchSales(account).then((rows) => ({ rows, fetchedAt: at }));
+  salesCache.set(key, { at, result });
+  result.catch(() => salesCache.delete(key));
   return result;
 }

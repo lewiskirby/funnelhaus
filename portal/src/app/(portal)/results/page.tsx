@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import { formatDay } from "@/lib/calendar";
 import { getClientEvents, getWebinarAttendance } from "@/lib/data";
-import { getWebinarRegistrants, ghlContactsUrl, type Webinar } from "@/lib/ghl";
+import { getSales, getWebinarRegistrants, ghlContactsUrl, type Webinar } from "@/lib/ghl";
 import { getAdSpend } from "@/lib/meta";
 import { requireClient } from "@/lib/session";
 import { RegistrantsDashboard } from "./registrants-dashboard";
+import { SalesDashboard } from "./sales-dashboard";
 
 export const metadata: Metadata = { title: "Results" };
 
@@ -26,12 +27,15 @@ export default async function ResultsPage() {
   if (!ghlUrl) return <ComingSoon />;
 
   // A GHL failure shows a message below; details are logged in ghl.ts. A Meta failure only blanks the spend tiles.
-  const [data, events, attendance, spend] = await Promise.all([
+  const [data, events, attendance, spend, sales] = await Promise.all([
     getWebinarRegistrants(client.id).catch(() => null),
     getClientEvents(client.id),
     getWebinarAttendance(client.id),
     getAdSpend(client.id).catch(() => "error" as const),
+    getSales(client.id).catch(() => null),
   ]);
+  // Only clients whose GHL has sales results (a call, a sale or cash) get the Sales performance tab.
+  const hasSales = !!sales?.rows.some((r) => r.booked || r.attendance || r.sold || r.cash);
 
   // Upcoming webinars from the tracker show in the filter before anyone registers,
   // alongside every webinar tagged in GHL. Matched by date, so each appears once.
@@ -62,6 +66,7 @@ export default async function ResultsPage() {
           webinars={[...webinars.values()]}
           fetchedAt={data.fetchedAt}
           ghlUrl={ghlUrl}
+          sales={hasSales ? <SalesDashboard rows={sales!.rows} fetchedAt={sales!.fetchedAt} /> : undefined}
         />
       ) : (
         <p className="rounded-2xl bg-brand-soft px-5 py-4 text-[14.5px] text-brand">
