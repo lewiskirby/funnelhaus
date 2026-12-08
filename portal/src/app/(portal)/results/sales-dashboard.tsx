@@ -100,6 +100,9 @@ export function SalesDashboard({ rows, fetchedAt }: { rows: SalesRow[]; fetchedA
     booked: 0,
     attended: 0,
     noShows: 0,
+    cancelled: 0,
+    rescheduled: 0,
+    pending: 0,
     sold: 0,
     cash: 0,
     agreed: 0,
@@ -114,6 +117,9 @@ export function SalesDashboard({ rows, fetchedAt }: { rows: SalesRow[]; fetchedA
     if (r.booked) t.booked++;
     if (r.attendance === "Attended") t.attended++;
     if (r.attendance === "No Show") t.noShows++;
+    if (r.cancelled) t.cancelled++;
+    if (r.rescheduled) t.rescheduled++;
+    if (r.booked && !r.cancelled && r.attendance !== "Attended" && r.attendance !== "No Show") t.pending++;
     if (r.sold) t.sold++;
     t.cash += r.cash ?? 0;
     t.agreed += r.agreed ?? 0;
@@ -189,10 +195,14 @@ export function SalesDashboard({ rows, fetchedAt }: { rows: SalesRow[]; fetchedA
       </MetricGroup>
 
       <MetricGroup title="Calls">
-        <MetricRow label="Calls booked" value={n(t.booked)} hint="On the Advisory Call calendars, not cancelled" accent />
+        <MetricRow label="Calls booked" value={n(t.booked)} hint="People who booked on the Advisory Call calendars, including later cancellations" accent />
         <MetricRow label="Attended calls" value={n(t.attended)} hint="Attendance = Attended" />
-        <MetricRow label="No-shows" value={n(t.noShows)} hint="Attendance = No Show" />
-        <MetricRow label="Show-up rate" value={pct(t.attended, t.attended + t.noShows)} hint="Attended ÷ (attended + no-shows)" />
+        <MetricRow label="No-shows" value={n(t.noShows)} hint="Booked, didn't cancel, didn't turn up (Attendance = No Show)" />
+        <MetricRow label="Cancelled" value={n(t.cancelled)} hint="Cancelled and never rebooked, or Attendance = Cancelled" />
+        <MetricRow label="Rescheduled" value={n(t.rescheduled)} hint="Cancelled or moved, then booked again (they also count above once the new call happens)" />
+        <MetricRow label="Upcoming or not marked" value={n(t.pending)} hint="Booked, not cancelled, no Attended or No Show yet" />
+        <MetricRow label="Show-up rate" value={pct(t.attended, t.attended + t.noShows)} hint="Attended ÷ (attended + no-shows); cancellations left out" />
+        <MetricRow label="Cancellation rate" value={pct(t.cancelled, t.booked)} hint="Cancelled ÷ calls booked" />
         <MetricRow label="Sales" value={n(t.sold)} hint="Call Outcome = Sold" />
         <MetricRow label="Close rate" value={pct(t.sold, t.attended)} hint="Sales ÷ attended calls" />
       </MetricGroup>

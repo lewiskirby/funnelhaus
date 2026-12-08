@@ -202,8 +202,10 @@ export interface SalesRow {
   source?: string; // utm_source, lower case
   medium?: string; // utm_medium, lower case
   callDay?: string; // YYYY-MM-DD of their (latest) sales call
-  booked?: boolean; // booked a sales call (not cancelled) on a sales calendar, or Appointment Booked Date is filled in
+  booked?: boolean; // booked a sales call on a sales calendar (even if later cancelled), or Appointment Booked Date is filled in
   attendance?: string; // "Attended", "No Show", "Cancelled", "Rescheduled"
+  cancelled?: boolean; // every booking was cancelled and none rebooked (calendar), or Attendance = Cancelled
+  rescheduled?: boolean; // cancelled or moved a booking and booked again (calendar), or Attendance = Rescheduled
   sold?: boolean; // Call Outcome = Sold
   cash?: number; // Cash Collected
   agreed?: number; // Agreed Total Investment

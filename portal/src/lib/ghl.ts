@@ -382,8 +382,10 @@ const ALL_PAGE = 500;
 const salesDay = (iso: string) => new Date(iso).toLocaleDateString("en-CA", { timeZone: SALES_TZ });
 const isSalesCalendar = (name: string) => !/personal|follow/i.test(name);
 
-/** Each contact's latest sales call that wasn't cancelled, as an ISO start time. */
-async function fetchSalesCalls(account: Account): Promise<Map<string, string>> {
+type SalesCalls = { active?: string; cancelled?: string; actives: number; cancels: number };
+
+/** Each contact's sales bookings: the latest that wasn't cancelled and the latest that was (ISO start times), and how many of each. */
+async function fetchSalesCalls(account: Account): Promise<Map<string, SalesCalls>> {
   const { calendars } = await ghl<{
     calendars: { id: string; name: string }[];
   }>(account, `/calendars/?locationId=${account.locationId}`, {
@@ -401,11 +403,19 @@ async function fetchSalesCalls(account: Account): Promise<Map<string, string>> {
         ),
       ),
   );
-  const calls = new Map<string, string>();
+  const calls = new Map<string, SalesCalls>();
   for (const e of lists.flatMap((l) => l.events ?? [])) {
-    if (!e.contactId || !e.startTime || e.deleted || e.appointmentStatus === "cancelled") continue;
+    if (!e.contactId || !e.startTime || e.deleted) continue;
     const at = new Date(e.startTime).toISOString();
-    if (at > (calls.get(e.contactId) ?? "")) calls.set(e.contactId, at);
+    const c = calls.get(e.contactId) ?? { actives: 0, cancels: 0 };
+    if (e.appointmentStatus === "cancelled") {
+      c.cancels++;
+      if (at > (c.cancelled ?? "")) c.cancelled = at;
+    } else {
+      c.actives++;
+      if (at > (c.active ?? "")) c.active = at;
+    }
+    calls.set(e.contactId, c);
   }
   return calls;
 }
@@ -433,7 +443,7 @@ async function fetchAllContacts(account: Account): Promise<Contact[]> {
 async function fetchSales(account: Account): Promise<SalesRow[]> {
   const [{ customFields }, calls, contacts] = await Promise.all([
     ghl<{ customFields: { id: string; fieldKey?: string }[] }>(account, `/locations/${account.locationId}/customFields`),
-    fetchSalesCalls(account).catch(() => new Map<string, string>()),
+    fetchSalesCalls(account).catch(() => new Map<string, SalesCalls>()),
     fetchAllContacts(account),
   ]);
   const ids = Object.fromEntries(SALES_FIELDS.map((k) => [k, customFields.find((f) => f.fieldKey === `contact.${k}`)?.id])) as Record<
@@ -455,7 +465,14 @@ async function fetchSales(account: Account): Promise<SalesRow[]> {
     if (tags.includes("test") || /\btest\b/i.test(closer ?? "")) continue; // test contacts (tag "test") and webhook tests
     const first = c.attributionSource ?? {};
     const lower = (s?: string) => s?.toLowerCase();
-    const callAt = calls.get(c.id);
+    const cal = calls.get(c.id);
+    const attendance = field("attendance");
+    // A booking that was cancelled and never rebooked is a cancellation; cancelled (or moved) and booked again is a reschedule.
+    // Attended or No Show in the Attendance field wins over the calendar.
+    const held = /^(attended|no show)$/i.test(attendance ?? "");
+    const cancelled = !held && ((!!cal && !cal.actives) || /^cancel/i.test(attendance ?? ""));
+    const rescheduled = !cancelled && ((!!cal && cal.actives > 0 && (cal.cancels > 0 || cal.actives > 1)) || /^resched/i.test(attendance ?? ""));
+    const callAt = cal?.active ?? cal?.cancelled;
     // GHL date fields are midnight UTC: keep the day as it is.
     const fieldDay = (field("call_date") ?? field("appointment_date"))?.slice(0, 10);
     const row: SalesRow = {
@@ -468,14 +485,16 @@ async function fetchSales(account: Account): Promise<SalesRow[]> {
       source: lower(field("utm_source") ?? text(first.utmSource)),
       medium: lower(field("utm_medium") ?? text(first.utmMedium)),
       callDay: callAt ? salesDay(callAt) : fieldDay,
-      booked: !!callAt || !!field("appointment_booked_date") || undefined,
-      attendance: field("attendance"),
+      booked: !!cal || !!field("appointment_booked_date") || cancelled || undefined, // a cancelled call was booked first
+      attendance,
+      cancelled: cancelled || undefined,
+      rescheduled: rescheduled || undefined,
       sold: /^sold$/i.test(field("call_outcome") ?? "") || undefined,
       cash: amount("cash_collected"),
       agreed: amount("agreed_total_investment"),
     };
     for (const k of Object.keys(row) as (keyof SalesRow)[]) if (row[k] === undefined) delete row[k];
-    const hasCall = row.callDay || row.booked || row.attendance || row.sold || row.cash || row.agreed;
+    const hasCall = row.callDay || row.booked || row.cancelled || row.attendance || row.sold || row.cash || row.agreed;
     if (hasCall) {
       rows.push(row);
       continue;
