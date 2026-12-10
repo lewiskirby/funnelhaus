@@ -1,0 +1,11 @@
+{
+  "name": "funnelhaus-website",
+  "private": true,
+  "description": "funnelhaus.co: static pages plus the api/ functions, served by server.js on the Dokploy VPS",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
