@@ -106,7 +106,8 @@ export function RegistrantsDashboard({
     const day = dayIn(new Date(fetchedAt).toISOString(), DEFAULT_TZ);
     return keys.find((k) => k >= day) ?? keys[keys.length - 1] ?? "all";
   });
-  const [report, setReport] = useState<Report>("webinar");
+  // Opens on Sales performance when the client has it, otherwise on Webinar performance.
+  const [report, setReport] = useState<Report>(sales ? "sales" : "webinar");
   const [webinar, setWebinar] = useState(defaultWebinar);
   const [range, setRange] = useState<Range>("all");
   const [filters, setFilters] = useState<Filters>(NO_FILTERS);
