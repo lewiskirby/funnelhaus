@@ -31,6 +31,12 @@ function accounts(): Record<string, Account> {
 
 const accountFor = (clientId: string): Account | undefined => accounts()[normalise(clientId)];
 
+/** Return the tenant's configured GHL location when connected. */
+export function ghlLocationId(clientId: string): string | null {
+  const account = accountFor(clientId);
+  return account?.locationId && account.token ? account.locationId : null;
+}
+
 /** Where to open this client's contacts in GoHighLevel, or null if they aren't connected. */
 export function ghlContactsUrl(clientId: string): string | null {
   const account = accountFor(clientId);

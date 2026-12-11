@@ -14,10 +14,10 @@ export const metadata: Metadata = { title: "Content" };
 const NOTION_CONTENT_URL = "https://app.notion.com/p/41b04bbfdb0081658ae8c26f31a292eb";
 
 /** "Reel · B-roll", shown under the name on a card. */
-export const postMeta = (post: ContentPost) => [post.postType, post.format].filter(Boolean).join(" · ") || undefined;
+const postMeta = (post: ContentPost) => [post.postType, post.format].filter(Boolean).join(" · ") || undefined;
 
 /** The keyword chip on a card, e.g. "Comment SEVEN". */
-export function keywordLabel(post: ContentPost): string | undefined {
+function keywordLabel(post: ContentPost): string | undefined {
   if (!post.ctaKeyword) return undefined;
   if (post.cta === "DM keyword") return `DM ${post.ctaKeyword}`;
   return `Comment ${post.ctaKeyword}`;
