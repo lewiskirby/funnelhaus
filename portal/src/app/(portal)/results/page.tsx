@@ -25,6 +25,7 @@ const PREVIEW_KPIS = [
 
 export default async function ResultsPage() {
   const client = await requireClient();
+  const showCallInsights = await canViewSalesInsights(client.id);
   const ghlUrl = ghlContactsUrl(client.id);
   if (!ghlUrl) return <ComingSoon />;
 
@@ -56,7 +57,7 @@ export default async function ResultsPage() {
         <p className="mt-2 text-[15px] text-muted">
           Your webinar registrants from GoHighLevel, where they came from{spend ? ", and what they cost" : ""}. Updated every few minutes.
         </p>
-        {canViewSalesInsights(client.id) && (
+        {showCallInsights && (
           <Link href="/results/sales-call-insights" className="mt-4 inline-flex rounded-xl border border-line bg-white px-4 py-2 text-sm font-semibold text-brand">
             Sales Call Insights
           </Link>

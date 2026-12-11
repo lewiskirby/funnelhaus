@@ -63,7 +63,7 @@ function CallDetails({ call }: { call: CallInsight }) {
 
 export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const client = await requireClient();
-  if (!canViewSalesInsights(client.id)) notFound();
+  if (!await canViewSalesInsights(client.id)) notFound();
 
   const input = await searchParams;
   const params = new URLSearchParams();

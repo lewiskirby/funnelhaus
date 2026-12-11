@@ -1,5 +1,6 @@
 import "server-only";
 import { ghlLocationId } from "./ghl";
+import { getSession } from "./session";
 
 type Quote = { line_id: number; quote: string; label?: string };
 export type CallInsight = {
@@ -36,12 +37,16 @@ export type SalesCallInsights = {
 
 const TCS_LOCATION = "WgeDf11I8yBah6LRzZL1";
 
-export function canViewSalesInsights(clientId: string) {
-  return ghlLocationId(clientId) === TCS_LOCATION;
+export async function canViewSalesInsights(clientId: string) {
+  if (ghlLocationId(clientId) !== TCS_LOCATION) return false;
+  const session = await getSession();
+  const authorizedUsers = (process.env.SALES_INSIGHTS_PORTAL_USER_IDS || "")
+    .split(",").map((id) => id.trim()).filter(Boolean);
+  return session?.client?.id === clientId && Boolean(session.user?.id && authorizedUsers.includes(session.user.id));
 }
 
 export async function getSalesCallInsights(clientId: string, filters: URLSearchParams): Promise<SalesCallInsights> {
-  if (!canViewSalesInsights(clientId)) throw new Error("Unexpected Sales Call Insights client");
+  if (!await canViewSalesInsights(clientId)) throw new Error("Unexpected Sales Call Insights client");
   const origin = process.env.SALES_INSIGHTS_API_ORIGIN;
   const token = process.env.SALES_INSIGHTS_PORTAL_TOKEN;
   if (!origin || !token || token.length < 32) throw new Error("Sales Call Insights is not configured");
