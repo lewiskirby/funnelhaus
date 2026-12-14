@@ -42,7 +42,9 @@ export async function canViewSalesInsights(clientId: string) {
   const session = await getSession();
   const authorizedUsers = (process.env.SALES_INSIGHTS_PORTAL_USER_IDS || "")
     .split(",").map((id) => id.trim()).filter(Boolean);
-  return session?.client?.id === clientId && Boolean(session.user?.id && authorizedUsers.includes(session.user.id));
+  if (!session || session.client?.id !== clientId) return false;
+  if (session.user) return authorizedUsers.includes(session.user.id);
+  return session.isAdmin && process.env.SALES_INSIGHTS_ALLOW_SHARED_ADMIN === "true";
 }
 
 export async function getSalesCallInsights(clientId: string, filters: URLSearchParams): Promise<SalesCallInsights> {
