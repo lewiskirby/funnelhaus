@@ -5,6 +5,7 @@ import { getSession } from "./session";
 type Quote = { line_id: number; quote: string; label?: string };
 export type CallInsight = {
   recording_id: string;
+  call_number: number | null;
   rep: string;
   prospect_name: string;
   scheduled_start: string | null;
@@ -28,7 +29,8 @@ export type CallInsight = {
 
 export type SalesCallInsights = {
   calls: CallInsight[];
-  totals: { calls: number; attended: number; analyzed: number; sold: number; no_shows: number; missing_recordings: number; pending: number; errors: number };
+  journeys: { prospect_id: string; prospect_name: string; latest_dated_outcome: string | null; calls: CallInsight[] }[];
+  totals: { calls: number; attended: number; analyzed: number; sold: number; no_shows: number; missing_recordings: number; pending: number; errors: number; prospects: number; initial_calls: number; follow_up_calls: number; unsequenced_calls: number; recordings: number; close_rate: number | null; show_up_rate: number | null };
   coverage: { attended: number; analyzed: number };
   facets: { reps: string[]; offers: string[]; outcomes: string[] };
   rankings: Record<"desires" | "pains" | "objections", { label: string; count: number }[]>;

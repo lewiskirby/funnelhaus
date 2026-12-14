@@ -89,7 +89,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
       <form action={route} method="get" className={`${panel} grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3`}>
         <label className={labelClass}><span>Prospect</span><input name="q" className={inputClass} defaultValue={params.get("q") ?? ""} maxLength={200} placeholder="Search by prospect name" /></label>
         <FilterSelect name="outcome" title="Outcome" value={params.get("outcome") ?? ""} options={[...data.facets.outcomes,"__unreported"]} />
-        <FilterSelect name="rep" title="Closer" value={params.get("rep") ?? ""} options={data.facets.reps} />
+        <FilterSelect name="rep" title="Closer" value={params.get("rep") ?? ""} options={[...data.facets.reps,"__unreported"]} />
         <FilterSelect name="offer" title="Offer" value={params.get("offer") ?? ""} options={[...data.facets.offers,"__unreported"]} />
         <label className={labelClass}><span>From (UTC)</span><input name="from" type="date" className={inputClass} defaultValue={params.get("from") ?? ""} /></label>
         <label className={labelClass}><span>To (UTC)</span><input name="to" type="date" className={inputClass} defaultValue={params.get("to") ?? ""} /></label>
@@ -101,10 +101,12 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
       <section aria-label="Filtered call metrics" className="grid grid-cols-2 gap-3 md:grid-cols-3">
         {[
           ["Calls taken", data.totals.attended], ["Reported sales", data.totals.sold],
-          ["Close rate", pct(data.totals.sold, data.totals.attended)],
-          ["Show-up rate", pct(data.totals.attended, data.totals.attended + data.totals.no_shows)],
+          ["Close rate", data.totals.close_rate == null ? "—" : `${data.totals.close_rate}%`],
+          ["Show-up rate", data.totals.show_up_rate == null ? "—" : `${data.totals.show_up_rate}%`],
           ["Analyzed coverage", pct(data.coverage.analyzed, data.coverage.attended)],
           ["Missing recordings", data.totals.missing_recordings],
+          ["Unique prospects", data.totals.prospects], ["Initial dated calls", data.totals.initial_calls],
+          ["Follow-up calls", data.totals.follow_up_calls], ["Unsequenced calls", data.totals.unsequenced_calls],
         ].map(([title, value]) => <div key={title} className={panel}><h2 className="text-sm text-muted">{title}</h2><p className="mt-1 text-2xl font-semibold text-ink">{value}</p></div>)}
       </section>
       <p className="text-sm text-muted">These KPIs use matching call reports. Cash collected, AOV and cash per call use GHL financial data in <Link className="font-semibold text-brand underline" href="/results">Results</Link>.</p>
@@ -115,11 +117,18 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
         </div>)}
       </section>
       <section aria-labelledby="calls-heading" className="rounded-2xl border border-line bg-white">
-        <h2 id="calls-heading" className="p-5 font-semibold">Calls ({data.totals.calls})</h2>
-        {data.calls.length ? data.calls.map((call) => <CallDetails key={call.recording_id} call={call} />) : <p className="px-5 pb-5 text-sm text-muted">No matching reports. Try changing the filters.</p>}
+        <h2 id="calls-heading" className="p-5 font-semibold">Prospect journeys ({data.totals.prospects})</h2>
+        {data.journeys.length ? data.journeys.map((journey) => <section key={journey.prospect_id} className="border-t border-line">
+          <div className="bg-canvas px-5 py-3"><h3 className="font-semibold text-ink">{journey.prospect_name}</h3>
+            <p className="text-sm text-muted">{journey.calls.length} matching calls · Latest dated outcome: {label(journey.latest_dated_outcome ?? "__unreported")}</p></div>
+          {journey.calls.map((call) => <div key={call.recording_id}>
+            <p className="px-5 pt-3 text-xs font-semibold text-muted">{call.call_number===null?"Call order unverified":call.call_number===1?"Initial call":`Follow-up · Call ${call.call_number}`}</p>
+            <CallDetails call={call} />
+          </div>)}
+        </section>) : <p className="px-5 pb-5 text-sm text-muted">No matching reports. Try changing the filters.</p>}
         <nav aria-label="Call pages" className="flex flex-wrap gap-5 px-5 pb-4 text-sm font-semibold text-brand">
           {page > 1 && <Link href={pageUrl(page - 1)}>Previous page</Link>}
-          {page * 20 < data.totals.calls && <Link href={pageUrl(page + 1)}>Next page</Link>}
+          {page * 20 < data.totals.prospects && <Link href={pageUrl(page + 1)}>Next page</Link>}
         </nav>
       </section>
     </>}
