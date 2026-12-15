@@ -67,7 +67,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
 
   const input = await searchParams;
   const params = new URLSearchParams();
-  for (const name of ["q", "outcome", "rep", "offer", "from", "to", "page"]) {
+  for (const name of ["q", "outcome", "rep", "offer", "recording", "from", "to", "page"]) {
     const value = input[name];
     if (typeof value === "string" && value.trim()) params.set(name, value.trim().slice(0, 200));
   }
@@ -90,6 +90,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
         <label className={labelClass}><span>Prospect</span><input name="q" className={inputClass} defaultValue={params.get("q") ?? ""} maxLength={200} placeholder="Search by prospect name" /></label>
         <FilterSelect name="outcome" title="Outcome" value={params.get("outcome") ?? ""} options={[...data.facets.outcomes,"__unreported"]} />
         <FilterSelect name="rep" title="Closer" value={params.get("rep") ?? ""} options={[...data.facets.reps,"__unreported"]} />
+        <FilterSelect name="recording" title="Fathom recording" value={params.get("recording") ?? ""} options={["attached", "missing"]} />
         <FilterSelect name="offer" title="Offer" value={params.get("offer") ?? ""} options={[...data.facets.offers,"__unreported"]} />
         <label className={labelClass}><span>From (UTC)</span><input name="from" type="date" className={inputClass} defaultValue={params.get("from") ?? ""} /></label>
         <label className={labelClass}><span>To (UTC)</span><input name="to" type="date" className={inputClass} defaultValue={params.get("to") ?? ""} /></label>
