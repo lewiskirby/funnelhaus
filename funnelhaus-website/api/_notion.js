@@ -57,6 +57,10 @@ async function findJob(slug, statuses) {
     // "Loom required" checkbox: unticked hides the Loom question on the form.
     // If the property is ever missing or renamed, keep asking for a Loom.
     loomRequired: !p['Loom required'] || p['Loom required'].checkbox !== false,
+    // "Portfolio required" checkbox and "Portfolio question" text: whether the link
+    // field must be filled in, and its label (blank uses the standard one).
+    portfolioRequired: !!(p['Portfolio required'] && p['Portfolio required'].checkbox),
+    portfolioQuestion: plain(p['Portfolio question']),
     // Copied onto each applicant so they're filed under the right client.
     clientIds: ((p.Client && p.Client.relation) || []).map((r) => ({ id: r.id })),
     // Copied onto each applicant so they can be filtered by role.

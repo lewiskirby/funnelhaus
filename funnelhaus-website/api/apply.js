@@ -85,7 +85,7 @@ module.exports = async (req, res) => {
     try {
       new URL(data.link);
     } catch {
-      return fail(400, 'Please check your LinkedIn or portfolio link.');
+      return fail(400, 'Please check the link to your portfolio or website.');
     }
   }
 
@@ -101,6 +101,7 @@ module.exports = async (req, res) => {
     const job = await findJob(slug, ['Live', 'Filled']);
     if (!job) return fail(400, "This role isn't taking applications any more.");
     if (job.loomRequired && !data.loom) return fail(400, 'Please add your Loom video link.');
+    if (job.portfolioRequired && !data.link) return fail(400, 'Please add a link to your work.');
     const cvName = hasCv ? (cv.name || 'CV').slice(0, 100) : undefined;
     const cvUploadId = hasCv ? await uploadFile(Buffer.from(await cv.arrayBuffer()), cvName, cv.type) : undefined;
     await createApplicant(job, { ...data, cvUploadId, cvName });
