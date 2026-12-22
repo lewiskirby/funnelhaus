@@ -4,7 +4,7 @@
 const { findJob, uploadFile, createApplicant } = require('./_notion');
 
 const LIMITS = { name: 100, email: 320, phone: 40, link: 500, loom: 500, availability: 3, source: 500, message: 5000 };
-const REQUIRED = ['name', 'email', 'phone', 'loom', 'availability', 'source'];
+const REQUIRED = ['name', 'email', 'phone', 'availability', 'source'];
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const CV_MAX_BYTES = 4 * 1024 * 1024; // Vercel accepts up to 4.5MB per request
 const CV_TYPES = [
@@ -75,8 +75,11 @@ module.exports = async (req, res) => {
       return '';
     }
   };
-  data.loom = toUrl(data.loom);
-  if (!data.loom) return fail(400, 'Please check your Loom video link.');
+  // Whether a Loom is needed depends on the job post, so that's checked once it's loaded.
+  if (data.loom) {
+    data.loom = toUrl(data.loom);
+    if (!data.loom) return fail(400, 'Please check your Loom video link.');
+  }
   if (data.link) {
     if (!/^https?:\/\//i.test(data.link)) data.link = `https://${data.link}`;
     try {
@@ -97,6 +100,7 @@ module.exports = async (req, res) => {
     // Filled posts still take applications for future hiring.
     const job = await findJob(slug, ['Live', 'Filled']);
     if (!job) return fail(400, "This role isn't taking applications any more.");
+    if (job.loomRequired && !data.loom) return fail(400, 'Please add your Loom video link.');
     const cvName = hasCv ? (cv.name || 'CV').slice(0, 100) : undefined;
     const cvUploadId = hasCv ? await uploadFile(Buffer.from(await cv.arrayBuffer()), cvName, cv.type) : undefined;
     await createApplicant(job, { ...data, cvUploadId, cvName });

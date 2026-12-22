@@ -54,6 +54,9 @@ async function findJob(slug, statuses) {
     // "Title for landing page" is the public headline; Title is the fallback.
     title: plain(p['Title for landing page']) || plain(p.Title) || 'Join the team',
     loomUrl: (p['Loom URL'] && p['Loom URL'].url) || '',
+    // "Loom required" checkbox: unticked hides the Loom question on the form.
+    // If the property is ever missing or renamed, keep asking for a Loom.
+    loomRequired: !p['Loom required'] || p['Loom required'].checkbox !== false,
     // Copied onto each applicant so they're filed under the right client.
     clientIds: ((p.Client && p.Client.relation) || []).map((r) => ({ id: r.id })),
     // Copied onto each applicant so they can be filtered by role.
@@ -133,7 +136,7 @@ async function createApplicant(job, { name, email, phone, link, loom, availabili
         Email: { email },
         Phone: { phone_number: phone },
         [FIELDS.link]: { url: link || null },
-        [FIELDS.loom]: { url: loom },
+        [FIELDS.loom]: { url: loom || null },
         [FIELDS.availability]: { select: { name: availability } },
         [FIELDS.source]: { rich_text: textChunks(source) },
         [FIELDS.message]: { rich_text: textChunks(message) },
